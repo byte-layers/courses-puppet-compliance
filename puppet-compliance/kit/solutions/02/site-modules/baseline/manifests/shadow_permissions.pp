@@ -4,6 +4,6 @@ class baseline::shadow_permissions {
     owner => 'root',
     group => 'shadow',
     mode  => '0640',
-    noop  => $baseline::mode ? { 'audit' => true, default => undef },
+    noop  => $baseline::noop,
   }
 }

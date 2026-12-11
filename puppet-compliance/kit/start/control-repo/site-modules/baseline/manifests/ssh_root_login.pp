@@ -6,6 +6,6 @@ class baseline::ssh_root_login {
     path  => '/etc/ssh/sshd_config',
     line  => 'PermitRootLogin no',
     match => '^#?PermitRootLogin',
-    noop  => $baseline::mode ? { 'audit' => true, default => undef },
+    noop  => $baseline::noop,
   }
 }

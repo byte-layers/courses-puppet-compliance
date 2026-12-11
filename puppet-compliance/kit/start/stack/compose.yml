@@ -77,6 +77,13 @@ services:
       PUPPETDB_PORT: "8080"
       PUPPETBOARD_PORT: "8088"
       SECRET_KEY: ${PUPPETBOARD_SECRET_KEY:-layers-pcomp-dev-only}
+    healthcheck:
+      # celui de l'image laisse 5 s : trop court sur un poste chargé
+      test: ["CMD-SHELL", "python3 -c \"import requests,sys; sys.exit(0 if requests.get('http://localhost:8088/status', timeout=25).ok else 1)\""]
+      interval: 30s
+      timeout: 30s
+      retries: 20
+      start_period: 120s
     depends_on:
       openvoxdb:
         condition: service_healthy

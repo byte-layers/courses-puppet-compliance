@@ -4,6 +4,6 @@ class baseline::password_max_days {
     path  => '/etc/login.defs',
     line  => 'PASS_MAX_DAYS 365',
     match => '^PASS_MAX_DAYS',
-    noop  => $baseline::mode ? { 'audit' => true, default => undef },
+    noop  => $baseline::noop,
   }
 }

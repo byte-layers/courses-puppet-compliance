@@ -48,12 +48,13 @@ aux contrôles. Vérifiez le rôle gravé dans le certificat de `web1` :
 ```exec
 label: "Le rôle dans le certificat de web1"
 ---
-docker exec layers-pcomp-web1 sh -c 'puppet ssl show 2>/dev/null | grep -A1 "Puppet Node Role Name"'
+docker exec layers-pcomp-web1 sh -c 'puppet ssl bootstrap >/dev/null 2>&1; puppet ssl show 2>/dev/null | grep -A1 "Puppet Node Role Name"'
 ```
 
 > 📖 [Extensions de certificat et trusted facts](https://www.puppet.com/docs/puppet/8/ssl_attributes_extensions.html)
 
-La commande affiche deux lignes :
+`puppet ssl bootstrap` demande son certificat au serveur s'il n'est pas encore là ; `puppet ssl show`
+l'affiche, et `grep -A1` garde la ligne de l'extension et la suivante. La commande affiche deux lignes :
 
 ```text
             Puppet Node Role Name: 
@@ -80,7 +81,7 @@ class baseline::ssh_root_login {
     path  => '/etc/ssh/sshd_config',
     line  => 'PermitRootLogin no',
     match => '^#?PermitRootLogin',
-    noop  => $baseline::mode ? { 'audit' => true, default => undef },
+    noop  => $baseline::noop,
   }
 }
 ```
@@ -93,12 +94,8 @@ class baseline::ssh_root_login {
 | `match` | une expression régulière : la ligne qui la vérifie est **remplacée** par `line`  ; elle trouve ici `PermitRootLogin yes`, et couvrirait aussi la ligne commentée d'Ubuntu `#PermitRootLogin prohibit-password` si elle était encore là |
 | `noop` | un **métaparamètre**, accepté par toute ressource : à `true`, Puppet compare l'état réel à l'état voulu et **signale** l'écart, sans le corriger |
 
-`noop` reçoit un **sélecteur**, `$baseline::mode ? { 'audit' => true, default => undef }` : il
-vaut `true` en mode `audit`, et `undef`, « pas de valeur », sinon. Pourquoi pas `false` ? Un
-`noop => false` écrit sur une ressource passe **devant** l'option `--noop` de l'agent : la
-ressource serait corrigée même lors d'un passage lancé en `--noop`. Avec `undef`, la ressource
-suit le réglage de l'agent, et l'étape 04 en a besoin.
-`$baseline::mode` est le paramètre de la classe principale du module :
+`noop` reçoit `$baseline::noop`, une variable calculée dans la classe principale du module, à partir
+de son paramètre `mode` :
 
 `site-modules/baseline/manifests/init.pp` :
 
@@ -106,12 +103,21 @@ suit le réglage de l'agent, et l'étape 04 en a besoin.
 class baseline (
   Enum['audit', 'enforce'] $mode = 'audit',
 ) {
+  $noop = $mode ? { 'audit' => true, default => undef }
+
   contain baseline::ssh_root_login
   contain baseline::password_max_days
   contain baseline::shadow_permissions
   contain baseline::no_ftp_server
 }
 ```
+
+`$noop` est un **sélecteur** : il vaut `true` en mode `audit`, et `undef`, « pas de valeur », sinon.
+Pourquoi pas `false` ? Un `noop => false` écrit sur une ressource passe **devant** l'option
+`--noop` de l'agent : la ressource serait corrigée même lors d'un passage lancé en `--noop`. Avec
+`undef`, la ressource suit le réglage de l'agent, et l'étape 04 en a besoin. Le sélecteur est
+calculé ici, une seule fois, et pas dans chaque ressource : `puppet-lint` refuse un sélecteur à
+l'intérieur d'une ressource (`selector_inside_resource`).
 
 > ℹ️ **Rappel : Hiera et les paramètres de classe.** Quand une classe a un paramètre, Puppet
 > cherche d'abord la clé `<classe>::<paramètre>` dans Hiera. Ici, `baseline::mode` dans
@@ -165,7 +171,7 @@ class baseline::password_max_days {
     path  => '/etc/login.defs',
     line  => 'PASS_MAX_DAYS 365',
     match => '^PASS_MAX_DAYS',
-    noop  => $baseline::mode ? { 'audit' => true, default => undef },
+    noop  => $baseline::noop,
   }
 }
 ```
@@ -207,7 +213,7 @@ class baseline::shadow_permissions {
     owner => 'root',
     group => 'shadow',
     mode  => '0640',
-    noop  => $baseline::mode ? { 'audit' => true, default => undef },
+    noop  => $baseline::noop,
   }
 }
 ```
@@ -240,7 +246,7 @@ Une ressource `package { 'vsftpd': ... }` avec deux attributs : `ensure`, dont l
 class baseline::no_ftp_server {
   package { 'vsftpd':
     ensure => absent,
-    noop   => $baseline::mode ? { 'audit' => true, default => undef },
+    noop   => $baseline::noop,
   }
 }
 ```
@@ -256,7 +262,7 @@ done
 grep -Eq "PASS_MAX_DAYS[[:space:]]+365" "$D/password_max_days.pp" || { echo "password_max_days.pp : la ligne voulue est PASS_MAX_DAYS 365."; exit 1; }
 grep -Eq "mode *=> *['\"]0640['\"]" "$D/shadow_permissions.pp" || { echo "shadow_permissions.pp : le mode attendu est '0640', entre guillemets."; exit 1; }
 grep -Eq "ensure *=> *['\"]?(absent|purged)" "$D/no_ftp_server.pp" || { echo "no_ftp_server.pp : vsftpd doit être absent (ensure => absent)."; exit 1; }
-out=$(cd "$D/../.." && tar cf - . | docker exec -i layers-pcomp-server sh -c 'rm -rf /tmp/chk && mkdir /tmp/chk && tar xf - -C /tmp/chk && puppet parser validate /tmp/chk/manifests /tmp/chk/site-modules' 2>&1) || { echo "Le serveur refuse la syntaxe : $out"; exit 1; }
+out=$(cd "$D/../../.." && COPYFILE_DISABLE=1 tar cf - . 2>/dev/null | docker exec -i layers-pcomp-server sh -c 'rm -rf /tmp/chk && mkdir /tmp/chk && tar xf - -C /tmp/chk 2>/dev/null && find /tmp/chk/manifests /tmp/chk/site-modules -name "*.pp" ! -name "._*" -exec puppet parser validate {} +' 2>&1) || { echo "Le serveur refuse la syntaxe : $out"; exit 1; }
 echo "Les trois contrôles sont écrits, et leur syntaxe est valide."
 ```
 

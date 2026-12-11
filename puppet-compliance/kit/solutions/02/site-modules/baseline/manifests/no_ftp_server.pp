@@ -2,6 +2,6 @@
 class baseline::no_ftp_server {
   package { 'vsftpd':
     ensure => absent,
-    noop   => $baseline::mode ? { 'audit' => true, default => undef },
+    noop   => $baseline::noop,
   }
 }

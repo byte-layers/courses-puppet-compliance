@@ -6,6 +6,9 @@
 class baseline (
   Enum['audit', 'enforce'] $mode = 'audit',
 ) {
+  # true en audit ; undef (pas de valeur) en enforce, pour laisser l'agent décider (--noop)
+  $noop = $mode ? { 'audit' => true, default => undef }
+
   contain baseline::ssh_root_login
   contain baseline::password_max_days
   contain baseline::shadow_permissions
