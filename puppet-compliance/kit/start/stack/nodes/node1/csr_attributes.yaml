@@ -1,0 +1,4 @@
+# Lu par l'agent quand il demande son certificat : le rôle est gravé dans le certificat
+# (trusted fact pp_role), le nœud ne peut plus le changer seul.
+extension_requests:
+  pp_role: base

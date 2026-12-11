@@ -1,0 +1,4 @@
+# Modules du Forge, installés par r10k dans modules/ (ne pas éditer modules/ à la main)
+forge 'https://forge.puppet.com'
+
+mod 'puppetlabs-stdlib', '10.2.0'

@@ -1,0 +1,57 @@
+# Le pipeline du control-repo : valider le code, le déployer comme environnement Puppet,
+# puis faire passer les agents et mesurer la conformité.
+stages: [validate, deploy, audit]
+
+workflow:
+  rules:
+    # main est l'environnement production : les agents y appliquent vraiment le catalogue
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      variables:
+        PUPPET_ENV: production
+        AGENT_FLAGS: ""
+    # une autre branche devient un environnement à son nom, audité sans rien changer (noop)
+    - if: $CI_COMMIT_BRANCH
+      variables:
+        PUPPET_ENV: $CI_COMMIT_REF_SLUG
+        AGENT_FLAGS: "--noop"
+
+# Valider n'a besoin que du code : ce job tourne sur n'importe quel runner,
+# par exemple les runners partagés de gitlab.com.
+validate:
+  stage: validate
+  # voxbox : l'image d'outillage de Vox Pupuli (OpenVox, puppet-lint), dont les outils
+  # s'appellent par bundle exec ; son point d'entrée lance rake, on le neutralise
+  image:
+    name: ghcr.io/voxpupuli/voxbox:10.1.5-openvox8
+    entrypoint: [""]
+  variables:
+    BUNDLE_GEMFILE: /opt/voxbox/Gemfile
+  script:
+    - bundle exec puppet parser validate manifests/ site-modules/
+    - bundle exec puppet-lint --fail-on-warnings site-modules/
+
+# Déployer et auditer parlent au serveur Puppet et aux nœuds : ces jobs ne tournent que
+# sur un runner placé à côté d'eux, celui qui porte le tag puppet.
+.near-puppet:
+  image: docker:28-cli
+  tags: [puppet]
+  before_script:
+    - apk add --no-cache jq >/dev/null
+    # un nom d'environnement Puppet n'accepte que lettres minuscules, chiffres et _
+    - PUPPET_ENV=$(echo "$PUPPET_ENV" | tr '-' '_')
+
+deploy:
+  extends: .near-puppet
+  stage: deploy
+  script:
+    - ci/deploy-env.sh "$PUPPET_ENV"
+
+audit:
+  extends: .near-puppet
+  stage: audit
+  script:
+    - ci/run-agents.sh "$PUPPET_ENV" $AGENT_FLAGS
+    - ci/compliance.sh "$PUPPET_ENV"
+  artifacts:
+    when: always
+    paths: [compliance.md]

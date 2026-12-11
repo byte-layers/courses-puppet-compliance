@@ -1,0 +1,3 @@
+---
+# Le rôle web passe en enforce : ses nœuds sont corrigés.
+baseline::mode: enforce

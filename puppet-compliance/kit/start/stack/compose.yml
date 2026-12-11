@@ -1,0 +1,123 @@
+# Pile du lab « Puppet : la conformité en code » : serveur OpenVox, OpenVoxDB (PuppetDB),
+# PostgreSQL, Puppetboard, et deux nœuds gérés : node1 (rôle base) et web1 (rôle web).
+#
+#   docker compose up -d --build
+#
+# Le code Puppet n'est pas monté : il arrive sur le serveur par ci/deploy-env.sh, depuis votre
+# poste ou depuis le pipeline. Seul Puppetboard est publié, sur 127.0.0.1:28189.
+name: layers-pcomp
+
+services:
+  puppet:
+    image: ghcr.io/openvoxproject/openvoxserver:8.17.0
+    container_name: layers-pcomp-server
+    hostname: puppet
+    environment:
+      OPENVOXSERVER_HOSTNAME: puppet
+      AUTOSIGN: /etc/puppetlabs/puppet/autosign.conf
+      # 0 = pas de cache d'environnement : un environnement copié est vu au passage suivant
+      OPENVOXSERVER_ENVIRONMENT_TIMEOUT: "0"
+      OPENVOXSERVER_JAVA_ARGS: "-Xms256m -Xmx768m"
+    volumes:
+      - ./server-init:/container-custom-entrypoint.d/pre-default
+      - puppet-code:/etc/puppetlabs/code
+      - puppet-ssl:/etc/puppetlabs/puppet/ssl
+      - puppet-ca:/etc/puppetlabs/puppetserver/ca
+    healthcheck:
+      test: ["CMD-SHELL", "curl -ksS https://puppet:8140/status/v1/simple | grep -q '^running$'"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 120s
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: layers-pcomp-postgres
+    hostname: postgres
+    environment:
+      POSTGRES_DB: openvoxdb
+      POSTGRES_USER: openvoxdb
+      POSTGRES_PASSWORD: openvoxdb
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openvoxdb -d openvoxdb"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  openvoxdb:
+    image: ghcr.io/openvoxproject/openvoxdb:8.18.0
+    container_name: layers-pcomp-db
+    hostname: openvoxdb
+    environment:
+      OPENVOXSERVER_HOSTNAME: puppet
+      OPENVOXDB_POSTGRES_HOSTNAME: postgres
+    volumes:
+      - openvoxdb-ssl:/opt/puppetlabs/server/data/puppetdb/certs
+    depends_on:
+      puppet:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -ksS https://openvoxdb:8081/status/v1/simple | grep -q '^running$'"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 120s
+
+  puppetboard:
+    image: ghcr.io/voxpupuli/puppetboard:8.1.0
+    container_name: layers-pcomp-board
+    hostname: puppetboard
+    environment:
+      PUPPETDB_HOST: openvoxdb
+      PUPPETDB_PORT: "8080"
+      PUPPETBOARD_PORT: "8088"
+      SECRET_KEY: ${PUPPETBOARD_SECRET_KEY:-layers-pcomp-dev-only}
+    depends_on:
+      openvoxdb:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:28189:8088"
+
+  node1:
+    build: ./agent
+    image: layers-pcomp-agent
+    container_name: layers-pcomp-node1
+    hostname: node1
+    privileged: true
+    cgroup: private
+    tmpfs: [/run, /run/lock, /tmp]
+    volumes:
+      - ./nodes/node1/csr_attributes.yaml:/etc/puppetlabs/puppet/csr_attributes.yaml:ro
+      - node1-ssl:/etc/puppetlabs/puppet/ssl
+    depends_on:
+      puppet:
+        condition: service_healthy
+
+  web1:
+    build: ./agent
+    image: layers-pcomp-agent
+    container_name: layers-pcomp-web1
+    hostname: web1
+    privileged: true
+    cgroup: private
+    tmpfs: [/run, /run/lock, /tmp]
+    volumes:
+      - ./nodes/web1/csr_attributes.yaml:/etc/puppetlabs/puppet/csr_attributes.yaml:ro
+      - web1-ssl:/etc/puppetlabs/puppet/ssl
+    depends_on:
+      puppet:
+        condition: service_healthy
+
+volumes:
+  puppet-code:
+  puppet-ssl:
+  puppet-ca:
+  postgres-data:
+  openvoxdb-ssl:
+  node1-ssl:
+  web1-ssl:

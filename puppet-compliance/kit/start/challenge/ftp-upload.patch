@@ -1,0 +1,12 @@
+--- a/site-modules/profile/manifests/web.pp	2026-12-11 01:15:07
++++ b/site-modules/profile/manifests/web.pp	2026-12-11 01:15:07
+@@ -9,4 +9,9 @@
+     enable  => true,
+     require => Package['nginx'],
+   }
++
++  # Demande de l'équipe web : un dépôt de fichiers par FTP pour les graphistes
++  package { 'vsftpd':
++    ensure => installed,
++  }
+ }
