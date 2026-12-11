@@ -57,13 +57,14 @@ flowchart LR
   end
 ```
 
-Trois différences avec le cours d'intro comptent pour la suite :
+Quatre différences avec le cours d'intro comptent pour la suite :
 
 | Ce qui change | Pourquoi |
 |---|---|
 | le code Puppet **n'est pas monté** depuis votre poste | il arrive sur le serveur par un script de déploiement, le même que lancera le pipeline |
 | chaque nœud reçoit un fichier `csr_attributes.yaml` | son **rôle** (`base` ou `web`) est écrit dans son certificat : la section suivante l'explique |
 | les nœuds sont signés automatiquement | `server-init/10-autosign.sh` met `node1` et `web1` dans la liste d'autosignature |
+| chaque nœud reçoit un `puppet.conf` qui fixe son nom (`certname`) | sans lui, le nom de l'agent prendrait le domaine DNS de l'hôte (`node1.openstacklocal` sur certains serveurs) et ne serait plus reconnu |
 
 Lancez la pile. La première fois, Docker construit l'image des nœuds et télécharge celles du
 serveur : comptez quelques minutes.

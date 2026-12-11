@@ -100,6 +100,7 @@ services:
     tmpfs: [/run, /run/lock, /tmp]
     volumes:
       - ./nodes/node1/csr_attributes.yaml:/etc/puppetlabs/puppet/csr_attributes.yaml:ro
+      - ./nodes/node1/puppet.conf:/etc/puppetlabs/puppet/puppet.conf:ro
       - node1-ssl:/etc/puppetlabs/puppet/ssl
     depends_on:
       puppet:
@@ -115,6 +116,7 @@ services:
     tmpfs: [/run, /run/lock, /tmp]
     volumes:
       - ./nodes/web1/csr_attributes.yaml:/etc/puppetlabs/puppet/csr_attributes.yaml:ro
+      - ./nodes/web1/puppet.conf:/etc/puppetlabs/puppet/puppet.conf:ro
       - web1-ssl:/etc/puppetlabs/puppet/ssl
     depends_on:
       puppet:
