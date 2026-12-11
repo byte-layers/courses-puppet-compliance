@@ -31,7 +31,7 @@ Mettez à jour votre clone local, qui n'a pas encore le commit de fusion :
 ```exec
 label: "Revenir sur main et récupérer la fusion"
 ---
-cd ~/byte-layers/puppet/compliance/control-repo && git switch main && git pull
+(cd atelier/control-repo && git switch main && git pull)
 ```
 
 ```verify
@@ -128,7 +128,7 @@ Les gestes de 04.5, dans l'ordre : `git switch -c all-enforce`, modifier `data/c
 ```
 
 ````solution
-`data/common.yaml` :
+`atelier/control-repo/data/common.yaml` :
 
 ```yaml
 ---
@@ -139,7 +139,7 @@ baseline::mode: enforce
 
 ```verify
 docker exec layers-pcomp-server grep -Eq '^baseline::mode: *enforce' /etc/puppetlabs/code/environments/production/data/common.yaml || { echo "Dans production, data/common.yaml n'est pas en enforce : la merge request all-enforce est-elle fusionnée, et le pipeline de main passé ?"; exit 1; }
-out=$(cd ~/byte-layers/puppet/compliance/control-repo && ./ci/compliance.sh production 2>&1) || { echo "ci/compliance.sh échoue : $out"; exit 1; }
+out=$(cd atelier/control-repo && ./ci/compliance.sh production 2>&1) || { echo "ci/compliance.sh échoue : $out"; exit 1; }
 echo "$out" | grep -q '8 sur 8' || { echo "La conformité n'est pas complète : $(echo "$out" | tail -1). Relancez le pipeline de main, puis relisez le tableau."; exit 1; }
 echo "Tout le parc respecte la politique : 8 contrôles sur 8."
 ```

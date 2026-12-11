@@ -3,42 +3,38 @@ title: "01 - Lancer la pile et le parc hérité"
 description: "Récupérer le kit, lancer le serveur OpenVox, OpenVoxDB, Puppetboard et deux nœuds, puis poser les écarts d'un parc hérité"
 ---
 
-## 01.1 - Récupérer le kit
+## 01.1 - Préparer l'atelier
 
-Le lab fournit deux dossiers. `stack/` décrit la pile Docker : un serveur Puppet, sa base de
-rapports et deux serveurs à gérer. `control-repo/` contient le code Puppet que vous allez
-compléter puis publier sur GitLab. Cette section est un **support** : rien à écrire.
+Ouvrez ce lab avec l'extension byte_layers : le bouton **Ouvrir dans VSCode** de la page du lab,
+ou **Open a Course from Git** dans le panneau byte_layers. VS Code ouvre le dossier du lab : vous
+y trouvez ces étapes (`.layers/`) et le kit (`kit/`). Toutes les commandes partent de ce dossier,
+où s'ouvre le terminal de l'extension.
 
-Créez le dossier du sujet Puppet, puis clonez le dépôt du lab à côté de votre futur dossier de
-travail :
+Le kit de départ est dans `kit/start`. Il contient trois dossiers : `stack/` décrit la pile
+Docker, un serveur Puppet, sa base de rapports et deux serveurs à gérer ; `control-repo/` contient
+le code Puppet que vous allez compléter puis publier sur GitLab ; `challenge/` sert à la dernière
+étape. Cette section est un **support** : rien à écrire.
 
-```exec
-label: "Cloner le dépôt du lab"
----
-mkdir -p ~/byte-layers/puppet && cd ~/byte-layers/puppet && git clone --depth 1 https://github.com/byte-layers/courses-puppet-compliance.git compliance-sources
-```
-
-| Morceau | Rôle |
-|---|---|
-| `mkdir -p ~/byte-layers/puppet` | crée le dossier, et ses parents s'ils manquent |
-| `git clone --depth 1` | télécharge seulement la dernière version du dépôt, sans son historique |
-| `compliance-sources` | le nom du dossier du clone : il garde les fichiers d'origine, et les solutions |
-
-Copiez ensuite le kit de départ dans votre dossier de travail, `compliance` :
+Copiez le kit dans `atelier/`, votre dossier de travail. Git l'ignore : une mise à jour du lab ne
+touchera pas à vos fichiers. Une seule fois : relancée, la copie créerait `atelier/start/`.
 
 ```exec
-label: "Copier le kit dans ~/byte-layers/puppet/compliance"
+label: "Copier le kit dans atelier/"
 ---
-cd ~/byte-layers/puppet && cp -R compliance-sources/puppet-compliance/kit/start compliance && ls compliance
+cp -R kit/start atelier && ls atelier
 ```
 
-La commande affiche trois dossiers : `challenge`, qui sert à la dernière étape, `control-repo` et
-`stack`.
+La commande affiche les trois dossiers : `challenge`, `control-repo` et `stack`.
+
+Dans la suite, les commandes qui entrent dans un dossier sont entre parenthèses, comme
+`(cd atelier/stack && docker compose ps)`. Les parenthèses lancent la commande dans un
+sous-shell : le terminal reste à la racine du lab, et la commande suivante part du même endroit
+(sans elles, le `cd` resterait actif).
 
 ```verify
-D=~/byte-layers/puppet/compliance
-[ -f "$D/stack/compose.yml" ] || { echo "$D/stack/compose.yml est absent : relancez les deux commandes de cette section."; exit 1; }
-[ -f "$D/control-repo/manifests/site.pp" ] || { echo "$D/control-repo/manifests/site.pp est absent : relancez la copie du kit."; exit 1; }
+D=atelier
+[ -f "$D/stack/compose.yml" ] || { echo "$D/stack/compose.yml est absent : copiez le kit (bloc ci-dessus), depuis le dossier du lab."; exit 1; }
+[ -f "$D/control-repo/manifests/site.pp" ] || { echo "$D/control-repo/manifests/site.pp est absent : copiez le kit (bloc ci-dessus)."; exit 1; }
 echo "Le kit est en place dans $D."
 ```
 
@@ -72,7 +68,7 @@ serveur : comptez quelques minutes.
 ```exec
 label: "Lancer la pile"
 ---
-cd ~/byte-layers/puppet/compliance/stack && docker compose up -d --build --wait
+(cd atelier/stack && docker compose up -d --build --wait)
 ```
 
 `--wait` rend la main quand chaque service est démarré, et quand ceux qui ont un *healthcheck*
@@ -81,7 +77,7 @@ le déclarent en bonne santé. Vérifiez l'état des six conteneurs :
 ```exec
 label: "État des conteneurs"
 ---
-cd ~/byte-layers/puppet/compliance/stack && docker compose ps --format 'table {{.Name}}\t{{.Status}}'
+(cd atelier/stack && docker compose ps --format 'table {{.Name}}\t{{.Status}}')
 ```
 
 Le serveur, OpenVoxDB et PostgreSQL sont `healthy`, les trois autres `Up`. Ouvrez Puppetboard
@@ -91,7 +87,7 @@ de passage.
 ```verify
 for c in layers-pcomp-server layers-pcomp-db layers-pcomp-board layers-pcomp-node1 layers-pcomp-web1; do
   s=$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || true)
-  [ "$s" = "running" ] || { echo "Le conteneur $c ne tourne pas (état : ${s:-absent}) : relancez docker compose up -d --wait dans stack/."; exit 1; }
+  [ "$s" = "running" ] || { echo "Le conteneur $c ne tourne pas (état : ${s:-absent}) : relancez (cd atelier/stack && docker compose up -d --wait)."; exit 1; }
 done
 docker exec layers-pcomp-server curl -ksS https://puppet:8140/status/v1/simple 2>/dev/null | grep -qx running || { echo "Le serveur Puppet ne répond pas encore : attendez une minute et relancez la vérification."; exit 1; }
 curl -s --max-time 5 http://127.0.0.1:28189/ >/dev/null || { echo "Puppetboard ne répond pas sur 127.0.0.1:28189 : regardez docker logs layers-pcomp-board."; exit 1; }
@@ -100,7 +96,7 @@ echo "La pile tourne : serveur, OpenVoxDB, Puppetboard et les deux nœuds."
 
 ## 01.3 - Poser les écarts d'un parc hérité
 
-Un audit n'a d'intérêt que s'il trouve quelque chose. Le script `stack/legacy-drift.sh`
+Un audit n'a d'intérêt que s'il trouve quelque chose. Le script `atelier/stack/legacy-drift.sh`
 reproduit un parc **hérité**, configuré à la main avant l'arrivée de Puppet :
 
 | Nœud | Écart posé | Le risque |
@@ -119,7 +115,7 @@ Lancez le script. L'installation de `vsftpd` sur `web1` prend une à deux minute
 ```exec
 label: "Poser les écarts hérités"
 ---
-cd ~/byte-layers/puppet/compliance/stack && ./legacy-drift.sh
+(cd atelier/stack && ./legacy-drift.sh)
 ```
 
 La dernière ligne résume les écarts posés. Regardez-en un de près, la ligne SSH de `node1` :
@@ -135,8 +131,8 @@ commence par `#` suivi d'une espace. Gardez la première en tête : à l'étape 
 signalera sans la modifier.
 
 ```verify
-docker exec layers-pcomp-node1 grep -q '^PermitRootLogin yes' /etc/ssh/sshd_config 2>/dev/null || { echo "node1 n'a pas PermitRootLogin yes : relancez ./legacy-drift.sh dans stack/."; exit 1; }
-docker exec layers-pcomp-web1 dpkg -s vsftpd >/dev/null 2>&1 || { echo "vsftpd n'est pas installé sur web1 : relancez ./legacy-drift.sh dans stack/."; exit 1; }
+docker exec layers-pcomp-node1 grep -q '^PermitRootLogin yes' /etc/ssh/sshd_config 2>/dev/null || { echo "node1 n'a pas PermitRootLogin yes : relancez (cd atelier/stack && ./legacy-drift.sh)."; exit 1; }
+docker exec layers-pcomp-web1 dpkg -s vsftpd >/dev/null 2>&1 || { echo "vsftpd n'est pas installé sur web1 : relancez (cd atelier/stack && ./legacy-drift.sh)."; exit 1; }
 m=$(docker exec layers-pcomp-web1 stat -c %a /etc/shadow 2>/dev/null)
 [ "$m" = "644" ] || { echo "/etc/shadow de web1 est en $m, pas en 644 : relancez ./legacy-drift.sh dans stack/."; exit 1; }
 echo "Le parc hérité est en place : trois écarts posés, plus PASS_MAX_DAYS par défaut."

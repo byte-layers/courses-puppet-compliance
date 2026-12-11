@@ -14,7 +14,7 @@ l'environnement demandé. Cette section est un **objectif**.
 ```exec
 label: "Passage des agents, environnement production"
 ---
-cd ~/byte-layers/puppet/compliance/control-repo && ./ci/run-agents.sh production
+(cd atelier/control-repo && ./ci/run-agents.sh production)
 ```
 
 Le premier passage de chaque nœud commence par télécharger stdlib (des lignes
@@ -54,7 +54,7 @@ docker exec layers-pcomp-node1 grep PermitRootLogin /etc/ssh/sshd_config
 q() { docker exec layers-pcomp-server curl -sS -G http://openvoxdb:8080/pdb/query/v4 --data-urlencode "query=$1"; }
 for n in node1 web1; do
   r=$(q "reports[noop_pending] { certname = \"$n\" and environment = \"production\" order by receive_time desc limit 1 }" 2>/dev/null)
-  echo "$r" | grep -q 'noop_pending' || { echo "Aucun rapport de $n dans OpenVoxDB : lancez ./ci/run-agents.sh production depuis control-repo/."; exit 1; }
+  echo "$r" | grep -q 'noop_pending' || { echo "Aucun rapport de $n dans OpenVoxDB : lancez (cd atelier/control-repo && ./ci/run-agents.sh production)."; exit 1; }
   echo "$r" | grep -q '"noop_pending":true' || { echo "Le dernier rapport de $n ne montre aucun écart en attente : la politique est-elle bien en mode audit, et le parc hérité posé (étape 01) ?"; exit 1; }
 done
 docker exec layers-pcomp-node1 grep -q '^PermitRootLogin yes' /etc/ssh/sshd_config || { echo "node1 n'a plus PermitRootLogin yes : un contrôle a corrigé au lieu d'auditer. Vérifiez le noop de ssh_root_login.pp et baseline::mode dans data/common.yaml."; exit 1; }
@@ -132,7 +132,7 @@ trois requêtes par nœud : son dernier rapport dans l'environnement, les classe
 son catalogue (les contrôles qui s'appliquent à lui), puis les **écarts** de ce rapport. Un
 contrôle est conforme si sa classe n'a aucun écart. La troisième requête est à compléter :
 
-🚧 **À compléter** : dans `control-repo/ci/compliance.sh`, le filtre de la requête des écarts
+🚧 **À compléter** : dans `atelier/control-repo/ci/compliance.sh`, le filtre de la requête des écarts
 
 ```sh
   # Les écarts du rapport : les événements des ressources que Puppet aurait changées
@@ -152,7 +152,7 @@ Les deux statuts sont `noop` et `failure`. L'opérateur `in` compare un champ à
 ```
 
 ````solution
-`ci/compliance.sh` :
+`atelier/control-repo/ci/compliance.sh` :
 
 ```sh
   gaps=$(pql "events[containing_class] { report = \"$report\"
@@ -165,7 +165,7 @@ Lancez la mesure sur l'environnement `production` :
 ```exec
 label: "Mesurer la conformité"
 ---
-cd ~/byte-layers/puppet/compliance/control-repo && ./ci/compliance.sh production
+(cd atelier/control-repo && ./ci/compliance.sh production)
 ```
 
 Le script affiche un tableau Markdown, qu'il écrit aussi dans `compliance.md` : le pipeline le
@@ -195,10 +195,10 @@ Cette mesure ne vaut que ce que vaut la politique : ce qu'aucun contrôle ne dé
 audité ni compté. Un taux de 100 % dit « conforme aux quatre contrôles écrits », pas « sûr ».
 
 ```verify
-F=~/byte-layers/puppet/compliance/control-repo/ci/compliance.sh
+F=atelier/control-repo/ci/compliance.sh
 grep -q '____' "$F" && { echo "Il reste ____ dans ci/compliance.sh : complétez le filtre des écarts."; exit 1; }
 grep -q 'TODO' "$F" && { echo "Il reste un TODO dans ci/compliance.sh."; exit 1; }
-out=$(cd ~/byte-layers/puppet/compliance/control-repo && ./ci/compliance.sh production 2>&1) || { echo "ci/compliance.sh échoue : $out"; exit 1; }
+out=$(cd atelier/control-repo && ./ci/compliance.sh production 2>&1) || { echo "ci/compliance.sh échoue : $out"; exit 1; }
 echo "$out" | grep -q 'sur 8' || { echo "La mesure ne compte pas 8 contrôles (4 par nœud) : $(echo "$out" | tail -1)"; exit 1; }
 n=$(echo "$out" | grep -c '❌')
 [ "$n" -ge 6 ] || { echo "La mesure ne trouve que $n écart(s), il en faut au moins 6 avec le parc hérité : le filtre garde-t-il bien noop et failure ?"; exit 1; }

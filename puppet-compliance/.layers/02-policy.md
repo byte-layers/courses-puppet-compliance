@@ -12,7 +12,7 @@ Puppet, code et données. C'est lui que vous publierez sur GitLab. Cette section
 ```exec
 label: "Arborescence du control-repo"
 ---
-cd ~/byte-layers/puppet/compliance/control-repo && find . -type f -not -path './.git/*' | sort
+(cd atelier/control-repo && find . -type f -not -path './.git/*' | sort)
 ```
 
 | Morceau | Rôle |
@@ -138,10 +138,10 @@ section est un **objectif**.
 <!-- goal: implement -->
 
 Le premier suit la même forme : une ligne dans un fichier. Ouvrez
-`control-repo/site-modules/baseline/manifests/password_max_days.pp` et remplacez chaque `TODO`
+`atelier/control-repo/site-modules/baseline/manifests/password_max_days.pp` et remplacez chaque `TODO`
 par l'attribut qu'il décrit.
 
-🚧 **À compléter** : `control-repo/site-modules/baseline/manifests/password_max_days.pp`
+🚧 **À compléter** : `atelier/control-repo/site-modules/baseline/manifests/password_max_days.pp`
 
 ```puppet
 # @summary Contrôle PWD-01 : un mot de passe expire au plus tard après 365 jours.
@@ -162,7 +162,7 @@ Recopiez les quatre attributs de `ssh_root_login.pp` et changez les valeurs : `p
 ```
 
 ````solution
-`site-modules/baseline/manifests/password_max_days.pp` :
+`atelier/control-repo/site-modules/baseline/manifests/password_max_days.pp` :
 
 ```puppet
 # @summary Contrôle PWD-01 : un mot de passe expire au plus tard après 365 jours.
@@ -184,7 +184,7 @@ class baseline::password_max_days {
 Le deuxième porte sur les **droits** d'un fichier : une ressource `file`, que vous connaissez,
 sans contenu, seulement son propriétaire, son groupe et son mode.
 
-🚧 **À compléter** : `control-repo/site-modules/baseline/manifests/shadow_permissions.pp`
+🚧 **À compléter** : `atelier/control-repo/site-modules/baseline/manifests/shadow_permissions.pp`
 
 ```puppet
 # @summary Contrôle FS-01 : /etc/shadow n'est lisible que par root et le groupe shadow.
@@ -204,7 +204,7 @@ Trois attributs plus `noop` : `owner => 'root'`, `group => 'shadow'`, `mode => '
 ```
 
 ````solution
-`site-modules/baseline/manifests/shadow_permissions.pp` :
+`atelier/control-repo/site-modules/baseline/manifests/shadow_permissions.pp` :
 
 ```puppet
 # @summary Contrôle FS-01 : /etc/shadow n'est lisible que par root et le groupe shadow.
@@ -222,7 +222,7 @@ class baseline::shadow_permissions {
 Le dernier exige l'**absence** d'un paquet : vous écrivez la ressource entière, en choisissant
 vous-même le type et la valeur de `ensure` dans la documentation.
 
-🚧 **À compléter** : `control-repo/site-modules/baseline/manifests/no_ftp_server.pp`
+🚧 **À compléter** : `atelier/control-repo/site-modules/baseline/manifests/no_ftp_server.pp`
 
 ```puppet
 # @summary Contrôle SVC-01 : pas de serveur FTP, qui transmet les mots de passe en clair.
@@ -239,7 +239,7 @@ Une ressource `package { 'vsftpd': ... }` avec deux attributs : `ensure`, dont l
 ```
 
 ````solution
-`site-modules/baseline/manifests/no_ftp_server.pp` :
+`atelier/control-repo/site-modules/baseline/manifests/no_ftp_server.pp` :
 
 ```puppet
 # @summary Contrôle SVC-01 : pas de serveur FTP, qui transmet les mots de passe en clair.
@@ -253,7 +253,7 @@ class baseline::no_ftp_server {
 ````
 
 ```verify
-D=~/byte-layers/puppet/compliance/control-repo/site-modules/baseline/manifests
+D=atelier/control-repo/site-modules/baseline/manifests
 for f in password_max_days shadow_permissions no_ftp_server; do
   [ -f "$D/$f.pp" ] || { echo "$D/$f.pp est absent."; exit 1; }
   if grep -q 'TODO' "$D/$f.pp"; then echo "Il reste un TODO dans $f.pp."; exit 1; fi
@@ -276,7 +276,7 @@ est un **support** : lisez le script avant de le lancer.
 ```exec
 label: "Lire ci/deploy-env.sh"
 ---
-cat ~/byte-layers/puppet/compliance/control-repo/ci/deploy-env.sh
+cat atelier/control-repo/ci/deploy-env.sh
 ```
 
 | Ligne | Rôle |
@@ -292,14 +292,14 @@ l'environnement `production`, celui que les agents demandent par défaut :
 ```exec
 label: "Déployer l'environnement production"
 ---
-cd ~/byte-layers/puppet/compliance/control-repo && ./ci/deploy-env.sh production
+(cd atelier/control-repo && ./ci/deploy-env.sh production)
 ```
 
 La dernière ligne confirme le déploiement, après celles de r10k.
 
 ```verify
 E=/etc/puppetlabs/code/environments/production
-docker exec layers-pcomp-server test -f "$E/site-modules/baseline/manifests/no_ftp_server.pp" || { echo "L'environnement production n'est pas sur le serveur : lancez ./ci/deploy-env.sh production depuis control-repo/."; exit 1; }
+docker exec layers-pcomp-server test -f "$E/site-modules/baseline/manifests/no_ftp_server.pp" || { echo "L'environnement production n'est pas sur le serveur : lancez (cd atelier/control-repo && ./ci/deploy-env.sh production)."; exit 1; }
 docker exec layers-pcomp-server grep -q TODO "$E/site-modules/baseline/manifests/password_max_days.pp" && { echo "Le serveur a une version avec des TODO : redéployez après avoir complété les contrôles."; exit 1; }
 docker exec layers-pcomp-server test -d "$E/modules/stdlib" || { echo "stdlib n'est pas installé dans production/modules : r10k a-t-il pu joindre forge.puppet.com ?"; exit 1; }
 echo "L'environnement production est déployé, avec stdlib."

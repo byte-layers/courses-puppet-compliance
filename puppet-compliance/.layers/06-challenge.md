@@ -7,7 +7,7 @@ description: "Une merge request réinstalle vsftpd pour l'équipe web : le pipel
 
 L'équipe web demande un dépôt de fichiers pour ses graphistes. Un collègue propose une merge
 request qui ajoute un serveur FTP, `vsftpd`, au profil web. Le patch est dans le kit :
-`challenge/ftp-upload.patch`. Cette section est un **objectif**, en autonomie.
+`atelier/challenge/ftp-upload.patch`. Cette section est un **objectif**, en autonomie.
 
 <!-- goal: deploy, observe -->
 
@@ -16,7 +16,7 @@ Appliquez-le sur une branche à son nom, puis poussez-la :
 ```exec
 label: "Appliquer le patch sur la branche ftp-upload"
 ---
-cd ~/byte-layers/puppet/compliance/control-repo && git switch main && git pull && git switch -c ftp-upload && git apply ../challenge/ftp-upload.patch && git commit -am "profile::web : dépôt FTP pour les graphistes" && git push -u origin ftp-upload
+(cd atelier/control-repo && git switch main && git pull && git switch -c ftp-upload && git apply ../challenge/ftp-upload.patch && git commit -am "profile::web : dépôt FTP pour les graphistes" && git push -u origin ftp-upload)
 ```
 
 Ouvrez la merge request vers `main`. Son pipeline **échoue** au job `audit`.
@@ -46,7 +46,7 @@ Retirez le bloc `package { 'vsftpd': … }` de `profile/manifests/web.pp`, commi
 ```
 
 ````solution
-`site-modules/profile/manifests/web.pp` :
+`atelier/control-repo/site-modules/profile/manifests/web.pp` :
 
 ```puppet
 # Un serveur web nginx, installé et démarré.
@@ -69,7 +69,7 @@ SSH déjà installé.
 ````
 
 ```verify
-D=~/byte-layers/puppet/compliance/control-repo
+D=atelier/control-repo
 git -C "$D" diff --quiet main ftp-upload -- site-modules/baseline 2>/dev/null || { echo "La branche ftp-upload modifie site-modules/baseline : la politique ne doit pas changer."; exit 1; }
 git -C "$D" show ftp-upload:site-modules/profile/manifests/web.pp 2>/dev/null | grep -q vsftpd && { echo "profile::web déclare encore vsftpd sur la branche ftp-upload."; exit 1; }
 E=/etc/puppetlabs/code/environments/ftp_upload
@@ -168,12 +168,12 @@ Arrêtez la pile et supprimez ses volumes, puis le runner et son volume :
 ```exec
 label: "Supprimer la pile et le runner"
 ---
-cd ~/byte-layers/puppet/compliance/stack && docker compose down -v && docker rm -f layers-pcomp-runner && docker volume rm layers-pcomp-runner-config
+(cd atelier/stack && docker compose down -v && docker rm -f layers-pcomp-runner && docker volume rm layers-pcomp-runner-config)
 ```
 
 Sur gitlab.com, supprimez le runner du projet (**Settings**, **CI/CD**, **Runners**), puis le
-projet s'il ne vous sert plus. Vos fichiers restent dans `~/byte-layers/puppet/compliance` ;
-supprimez le dossier `~/byte-layers/puppet` si vous n'en avez plus besoin.
+projet s'il ne vous sert plus. Vos fichiers restent dans `atelier/`, dans le dossier du lab ;
+supprimez `atelier/` si vous n'en avez plus besoin.
 
 ## Récap
 

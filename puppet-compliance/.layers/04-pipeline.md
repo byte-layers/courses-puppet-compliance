@@ -22,7 +22,7 @@ Faites du control-repo un dépôt Git, avec un premier commit :
 ```exec
 label: "Initialiser le dépôt et faire le premier commit"
 ---
-cd ~/byte-layers/puppet/compliance/control-repo && git init -b main && git add . && git commit -m "Politique de sécurité : quatre contrôles en mode audit"
+(cd atelier/control-repo && git init -b main && git add . && git commit -m "Politique de sécurité : quatre contrôles en mode audit")
 ```
 
 Le fichier `.gitignore` du kit écarte `modules/`, que r10k recrée, `compliance.md`, que le
@@ -34,7 +34,7 @@ lancer la commande :
 ```exec
 label: "Ajouter le dépôt distant et pousser main"
 ---
-cd ~/byte-layers/puppet/compliance/control-repo && git remote add origin git@gitlab.com:votre-espace/puppet-compliance.git && git push -u origin main
+(cd atelier/control-repo && git remote add origin git@gitlab.com:votre-espace/puppet-compliance.git && git push -u origin main)
 ```
 
 Le push déclenche un premier pipeline. Ouvrez **Build**, **Pipelines** : le job `validate` passe,
@@ -43,7 +43,7 @@ because you don't have any active runners online … with any of these tags assi
 puppet*. La section suivante explique pourquoi.
 
 ```verify
-D=~/byte-layers/puppet/compliance/control-repo
+D=atelier/control-repo
 git -C "$D" rev-parse --verify -q main >/dev/null || { echo "Le control-repo n'a pas de branche main avec un commit : lancez la commande git init … git commit."; exit 1; }
 u=$(git -C "$D" remote get-url origin 2>/dev/null) || { echo "Le dépôt n'a pas de remote origin : lancez git remote add origin <adresse de votre projet>."; exit 1; }
 case "$u" in *votre-espace*) echo "La remote origin pointe encore sur l'adresse d'exemple ($u) : git remote set-url origin <adresse de votre projet>."; exit 1 ;; esac
@@ -222,10 +222,10 @@ Créez une branche :
 ```exec
 label: "Créer la branche web-enforce"
 ---
-cd ~/byte-layers/puppet/compliance/control-repo && git switch -c web-enforce
+(cd atelier/control-repo && git switch -c web-enforce)
 ```
 
-🚧 **À compléter** : créez `control-repo/data/roles/web.yaml`
+🚧 **À compléter** : créez `atelier/control-repo/data/roles/web.yaml`
 
 ```yaml
 ---
@@ -245,7 +245,7 @@ La clé est celle de `data/common.yaml` : `baseline::mode: enforce`.
 ```
 
 ````solution
-`data/roles/web.yaml` :
+`atelier/control-repo/data/roles/web.yaml` :
 
 ```yaml
 ---
@@ -259,7 +259,7 @@ Commitez le fichier, puis poussez la branche pour que GitLab lance son pipeline 
 ```exec
 label: "Commiter et pousser web-enforce"
 ---
-cd ~/byte-layers/puppet/compliance/control-repo && git add data/roles/web.yaml && git commit -m "Rôle web : politique en enforce" && git push -u origin web-enforce
+(cd atelier/control-repo && git add data/roles/web.yaml && git commit -m "Rôle web : politique en enforce" && git push -u origin web-enforce)
 ```
 
 La sortie du push propose un lien *To create a merge request for web-enforce* : ouvrez-le et
@@ -279,7 +279,7 @@ C'est l'intérêt d'**un environnement par branche** : la merge request montre s
 vrai parc, avant qu'un relecteur ne l'approuve.
 
 ```verify
-F=~/byte-layers/puppet/compliance/control-repo/data/roles/web.yaml
+F=atelier/control-repo/data/roles/web.yaml
 [ -f "$F" ] || { echo "data/roles/web.yaml est absent."; exit 1; }
 grep -q TODO "$F" && { echo "Il reste un TODO dans data/roles/web.yaml."; exit 1; }
 grep -Eq '^baseline::mode: *enforce' "$F" || { echo "data/roles/web.yaml doit contenir baseline::mode: enforce."; exit 1; }

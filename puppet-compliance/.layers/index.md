@@ -58,8 +58,9 @@ stages, les jobs ni les artefacts. Avoir enregistré un runner, comme dans le la
 | `git`, `curl` et `jq` | publier le code, lire les réponses d'OpenVoxDB ; `jq` est livré avec macOS 15, à installer ailleurs (`sudo apt install jq`) |
 | un compte **gitlab.com** | le compte de formation remis par le formateur, ou le vôtre ; les runners partagés de gitlab.com peuvent exiger un compte vérifié |
 
-**Vos fichiers** vivent dans `~/byte-layers/puppet/compliance` : la pile Docker dans `stack/`,
-le code Puppet dans `control-repo/`, le dépôt que vous publierez sur GitLab. Les conteneurs
+**Vos fichiers** vivent dans `atelier/`, à la racine du dossier que l'extension ouvre (git
+l'ignore) : la pile Docker dans `stack/`, le code Puppet dans `control-repo/`, le dépôt que
+vous publierez sur GitLab. Les conteneurs
 s'appellent `layers-pcomp-…` et seul Puppetboard est publié, sur le port `28189` : la pile
 peut tourner à côté de celle du cours d'intro. La dernière étape dit comment tout supprimer.
 
