@@ -44,6 +44,7 @@ puppet*. La section suivante explique pourquoi.
 
 ```verify
 D=atelier/control-repo
+[ -d "$D/.git" ] || { echo "$D n'est pas encore un dépôt git : lancez la commande git init … git commit (sans elle, git remonte au dépôt du lab qui l'entoure)."; exit 1; }
 git -C "$D" rev-parse --verify -q main >/dev/null || { echo "Le control-repo n'a pas de branche main avec un commit : lancez la commande git init … git commit."; exit 1; }
 u=$(git -C "$D" remote get-url origin 2>/dev/null) || { echo "Le dépôt n'a pas de remote origin : lancez git remote add origin <adresse de votre projet>."; exit 1; }
 case "$u" in *votre-espace*) echo "La remote origin pointe encore sur l'adresse d'exemple ($u) : git remote set-url origin <adresse de votre projet>."; exit 1 ;; esac
